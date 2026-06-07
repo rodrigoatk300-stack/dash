@@ -1,0 +1,747 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+<title>Dashboard de Controle</title>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800;900&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet"/>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+/* ══════════════════════════════════════════
+   TOKENS
+══════════════════════════════════════════ */
+:root{
+  --bg:     #050509;
+  --s1:     #0d0d18;
+  --s2:     #13132a;
+  --s3:     #1a1a35;
+  --bd:     rgba(255,255,255,0.07);
+  --bd2:    rgba(255,255,255,0.12);
+  --a1:     #7c6fff;
+  --a2:     #00f5a0;
+  --a3:     #ff4d6d;
+  --a4:     #ffb347;
+  --a5:     #38b6ff;
+  --text:   #f0f0ff;
+  --muted:  #5a5a80;
+  --r:      18px;
+  --font:   'Outfit', sans-serif;
+  --mono:   'JetBrains Mono', monospace;
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth}
+body{
+  background:var(--bg);
+  color:var(--text);
+  font-family:var(--font);
+  min-height:100vh;
+  overflow-x:hidden;
+}
+
+/* ── GRID BACKGROUND ── */
+body::before{
+  content:'';
+  position:fixed;inset:0;
+  background-image:
+    linear-gradient(rgba(124,111,255,.04) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(124,111,255,.04) 1px, transparent 1px);
+  background-size:44px 44px;
+  pointer-events:none;z-index:0;
+}
+
+/* ── AURORA BLOBS ── */
+.aurora{
+  position:fixed;border-radius:50%;filter:blur(140px);
+  pointer-events:none;z-index:0;will-change:transform;
+}
+.aurora-1{
+  width:700px;height:700px;
+  background:radial-gradient(circle,rgba(124,111,255,.22),transparent 70%);
+  top:-200px;left:-200px;
+  animation:float1 18s ease-in-out infinite alternate;
+}
+.aurora-2{
+  width:500px;height:500px;
+  background:radial-gradient(circle,rgba(0,245,160,.15),transparent 70%);
+  bottom:-100px;right:-100px;
+  animation:float2 14s ease-in-out infinite alternate;
+}
+.aurora-3{
+  width:400px;height:400px;
+  background:radial-gradient(circle,rgba(56,182,255,.12),transparent 70%);
+  top:40%;left:50%;
+  animation:float3 20s ease-in-out infinite alternate;
+}
+@keyframes float1{to{transform:translate(60px,50px) scale(1.1)}}
+@keyframes float2{to{transform:translate(-50px,-60px) scale(1.15)}}
+@keyframes float3{to{transform:translate(40px,-80px) scale(0.9)}}
+
+/* ── WRAPPER ── */
+.wrapper{
+  position:relative;z-index:1;
+  max-width:1320px;
+  margin:0 auto;
+  padding:40px 28px 80px;
+}
+
+/* ══════════════════════════════════════════
+   HEADER
+══════════════════════════════════════════ */
+header{
+  display:flex;align-items:center;justify-content:space-between;
+  flex-wrap:wrap;gap:20px;
+  padding:20px 28px;
+  background:rgba(13,13,24,.7);
+  backdrop-filter:blur(20px);
+  border:1px solid var(--bd2);
+  border-radius:20px;
+  margin-bottom:40px;
+  opacity:0;transform:translateY(-20px);
+  animation:riseIn .7s cubic-bezier(.22,1,.36,1) .1s forwards;
+}
+.header-left{display:flex;align-items:center;gap:16px}
+.logo{
+  width:46px;height:46px;
+  background:linear-gradient(135deg,var(--a1),var(--a2));
+  border-radius:14px;
+  display:grid;place-items:center;
+  font-weight:900;font-size:20px;
+  box-shadow:0 0 30px rgba(124,111,255,.5);
+  animation:logoPulse 3s ease-in-out infinite;
+}
+@keyframes logoPulse{
+  0%,100%{box-shadow:0 0 30px rgba(124,111,255,.5)}
+  50%{box-shadow:0 0 50px rgba(124,111,255,.8),0 0 80px rgba(0,245,160,.3)}
+}
+.header-title h1{
+  font-size:clamp(16px,2.5vw,22px);
+  font-weight:800;letter-spacing:-.4px;
+  background:linear-gradient(100deg,#fff 0%,var(--a1) 100%);
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent;
+}
+.header-title p{font-size:12px;color:var(--muted);margin-top:3px;font-weight:300}
+
+.status-row{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.live-badge{
+  display:flex;align-items:center;gap:7px;
+  padding:6px 14px;
+  background:rgba(0,245,160,.08);
+  border:1px solid rgba(0,245,160,.2);
+  border-radius:999px;
+  font-size:12px;font-weight:600;
+  color:var(--a2);
+  letter-spacing:.3px;
+}
+.live-dot{
+  width:7px;height:7px;border-radius:50%;
+  background:var(--a2);
+  animation:pingDot 1.5s ease-in-out infinite;
+}
+@keyframes pingDot{
+  0%,100%{opacity:1;transform:scale(1)}
+  50%{opacity:.4;transform:scale(.7)}
+}
+.last-update{font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums}
+
+/* ══════════════════════════════════════════
+   KPI CARDS
+══════════════════════════════════════════ */
+.kpi-row{
+  display:grid;
+  grid-template-columns:repeat(3,1fr);
+  gap:18px;
+  margin-bottom:28px;
+}
+@media(max-width:700px){.kpi-row{grid-template-columns:1fr}}
+
+.kpi{
+  position:relative;overflow:hidden;
+  background:var(--s1);
+  border:1px solid var(--bd);
+  border-radius:var(--r);
+  padding:26px 26px 22px;
+  opacity:0;transform:translateY(32px);
+  animation:riseIn .6s cubic-bezier(.22,1,.36,1) forwards;
+  transition:transform .3s ease,box-shadow .3s ease;
+  cursor:default;
+}
+.kpi:hover{transform:translateY(-5px) scale(1.01);box-shadow:0 24px 60px rgba(0,0,0,.5)}
+.kpi::after{
+  content:'';position:absolute;inset:0;
+  background:linear-gradient(135deg,rgba(255,255,255,.03),transparent);
+  pointer-events:none;border-radius:var(--r);
+}
+
+/* Shimmer on load */
+.kpi::before{
+  content:'';position:absolute;
+  top:0;left:-100%;width:60%;height:100%;
+  background:linear-gradient(90deg,transparent,rgba(255,255,255,.04),transparent);
+  animation:shimmer 2.5s ease forwards;
+}
+@keyframes shimmer{to{left:200%}}
+
+.kpi-1{animation-delay:.2s;border-top:2px solid var(--a1)}
+.kpi-2{animation-delay:.35s;border-top:2px solid var(--a2)}
+.kpi-3{animation-delay:.5s;border-top:2px solid var(--a3)}
+
+.kpi-icon{
+  font-size:28px;margin-bottom:14px;
+  display:inline-block;
+  animation:iconBounce 2s ease-in-out infinite;
+}
+.kpi-1 .kpi-icon{animation-delay:0s}
+.kpi-2 .kpi-icon{animation-delay:.3s}
+.kpi-3 .kpi-icon{animation-delay:.6s}
+@keyframes iconBounce{
+  0%,100%{transform:translateY(0)}
+  50%{transform:translateY(-4px)}
+}
+
+.kpi-val{
+  font-size:clamp(44px,5vw,62px);
+  font-weight:900;
+  line-height:1;
+  letter-spacing:-3px;
+  font-variant-numeric:tabular-nums;
+}
+.kpi-1 .kpi-val{color:var(--a1)}
+.kpi-2 .kpi-val{color:var(--a2)}
+.kpi-3 .kpi-val{color:var(--a3)}
+
+.kpi-label{font-size:13px;color:var(--muted);margin-top:8px;font-weight:400;line-height:1.5}
+.kpi-bar{
+  position:absolute;bottom:0;left:0;right:0;height:3px;
+  border-radius:0 0 var(--r) var(--r);
+  transform:scaleX(0);transform-origin:left;
+  animation:barFill .9s cubic-bezier(.22,1,.36,1) forwards;
+}
+.kpi-1 .kpi-bar{background:linear-gradient(90deg,var(--a1),#b2abff);animation-delay:.5s}
+.kpi-2 .kpi-bar{background:linear-gradient(90deg,var(--a2),#7fffcf);animation-delay:.65s}
+.kpi-3 .kpi-bar{background:linear-gradient(90deg,var(--a3),#ff8fa3);animation-delay:.8s}
+@keyframes barFill{to{transform:scaleX(1)}}
+
+/* ══════════════════════════════════════════
+   TICKER (pendências deslizando)
+══════════════════════════════════════════ */
+.ticker-wrap{
+  background:rgba(13,13,24,.8);
+  border:1px solid var(--bd);
+  border-radius:12px;
+  overflow:hidden;
+  margin-bottom:28px;
+  display:flex;align-items:center;
+  opacity:0;animation:riseIn .6s ease .7s forwards;
+}
+.ticker-label{
+  flex-shrink:0;
+  padding:12px 18px;
+  background:linear-gradient(90deg,var(--a1),var(--a5));
+  font-size:11px;font-weight:700;letter-spacing:2px;text-transform:uppercase;
+  white-space:nowrap;border-radius:12px 0 0 12px;
+}
+.ticker-body{overflow:hidden;flex:1}
+.ticker-track{
+  display:flex;gap:0;
+  animation:tickerScroll 28s linear infinite;
+  white-space:nowrap;
+}
+.ticker-track:hover{animation-play-state:paused}
+.ticker-item{
+  display:inline-flex;align-items:center;gap:8px;
+  padding:12px 24px;font-size:13px;color:var(--muted);
+  flex-shrink:0;
+}
+.ticker-item b{color:var(--text);font-weight:600}
+.ticker-sep{color:var(--bd2);padding:12px 4px}
+@keyframes tickerScroll{
+  0%{transform:translateX(0)}
+  100%{transform:translateX(-50%)}
+}
+
+/* ══════════════════════════════════════════
+   MAIN GRID
+══════════════════════════════════════════ */
+.main-grid{
+  display:grid;
+  grid-template-columns:360px 1fr;
+  gap:20px;align-items:start;
+}
+@media(max-width:900px){.main-grid{grid-template-columns:1fr}}
+
+/* ── PANEL ── */
+.panel{
+  background:var(--s1);
+  border:1px solid var(--bd);
+  border-radius:var(--r);
+  padding:26px;
+  opacity:0;
+  animation:riseIn .7s cubic-bezier(.22,1,.36,1) forwards;
+}
+.panel-hd{
+  display:flex;align-items:center;justify-content:space-between;
+  margin-bottom:22px;
+}
+.panel-title{
+  font-size:14px;font-weight:700;
+  letter-spacing:.1px;
+}
+.panel-badge{
+  font-size:11px;font-weight:600;
+  padding:3px 10px;border-radius:999px;
+  background:rgba(124,111,255,.12);color:var(--a1);
+}
+
+/* ── CHART ── */
+.chart-panel{animation-delay:.55s}
+.chart-outer{position:relative;max-width:270px;margin:0 auto 24px}
+.chart-center{
+  position:absolute;top:50%;left:50%;
+  transform:translate(-50%,-50%);
+  text-align:center;pointer-events:none;
+}
+.chart-center-n{
+  font-size:38px;font-weight:900;
+  line-height:1;letter-spacing:-2px;
+  background:linear-gradient(135deg,#fff,var(--a1));
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent;
+}
+.chart-center-s{font-size:11px;color:var(--muted);margin-top:3px}
+
+/* Spinning ring behind chart */
+.spin-ring{
+  position:absolute;inset:-8px;
+  border-radius:50%;
+  border:1px solid transparent;
+  background:linear-gradient(var(--s1),var(--s1)) padding-box,
+             conic-gradient(from 0deg,var(--a1),var(--a2),var(--a3),var(--a1)) border-box;
+  animation:spinRing 8s linear infinite;
+  pointer-events:none;
+}
+@keyframes spinRing{to{transform:rotate(360deg)}}
+
+.legend{margin-top:4px;display:flex;flex-direction:column;gap:10px}
+.legend-row{
+  display:flex;align-items:center;gap:10px;
+  font-size:13px;color:var(--muted);
+  padding:8px 10px;border-radius:10px;
+  transition:background .2s;cursor:default;
+}
+.legend-row:hover{background:var(--s2)}
+.leg-dot{width:9px;height:9px;border-radius:3px;flex-shrink:0}
+.leg-count{
+  margin-left:auto;
+  font-family:var(--mono);font-size:13px;
+  font-weight:600;color:var(--text);
+}
+.leg-pct{font-size:11px;color:var(--muted);margin-left:4px}
+
+/* ── TABLE ── */
+.table-panel{animation-delay:.68s}
+.table-scroll{overflow-x:auto;border-radius:12px}
+table{width:100%;border-collapse:collapse;font-size:13.5px}
+thead th{
+  font-size:10.5px;font-weight:700;letter-spacing:1.8px;
+  text-transform:uppercase;color:var(--muted);
+  padding:10px 16px;text-align:left;
+  border-bottom:1px solid var(--bd);white-space:nowrap;
+}
+tbody tr{
+  border-bottom:1px solid var(--bd);
+  transition:background .18s;
+}
+tbody tr:last-child{border-bottom:none}
+tbody tr:hover{background:var(--s2)}
+tbody td{padding:13px 16px;vertical-align:middle;white-space:nowrap}
+
+.company-cell{display:flex;align-items:center;gap:11px}
+.avatar{
+  width:32px;height:32px;border-radius:10px;
+  display:grid;place-items:center;
+  font-size:12px;font-weight:700;color:#fff;flex-shrink:0;
+  position:relative;overflow:hidden;
+}
+.avatar::after{
+  content:'';position:absolute;inset:0;
+  background:linear-gradient(135deg,rgba(255,255,255,.15),transparent);
+}
+.company-nm{font-weight:600;font-size:14px}
+.date-cell{font-family:var(--mono);font-size:12px;color:var(--muted)}
+.id-chip{
+  font-family:var(--mono);font-size:11.5px;
+  color:var(--muted);
+  background:var(--s2);border:1px solid var(--bd);
+  padding:3px 9px;border-radius:7px;
+}
+
+/* Badges */
+.badge{
+  display:inline-flex;align-items:center;gap:6px;
+  padding:4px 11px;border-radius:999px;
+  font-size:12px;font-weight:600;white-space:nowrap;
+}
+.badge::before{
+  content:'';width:6px;height:6px;border-radius:50%;
+  background:currentColor;flex-shrink:0;
+}
+.b-ok{background:rgba(0,245,160,.1);color:var(--a2)}
+.b-ok::before{animation:none;opacity:.8}
+.b-warn{background:rgba(255,77,109,.1);color:var(--a3)}
+.b-warn::before{animation:blink 1.4s ease-in-out infinite}
+.b-info{background:rgba(124,111,255,.1);color:var(--a1)}
+.b-info::before{animation:blink 1.8s ease-in-out infinite}
+.b-amber{background:rgba(255,179,71,.1);color:var(--a4)}
+.b-amber::before{animation:blink 1.6s ease-in-out infinite}
+@keyframes blink{50%{opacity:.2;transform:scale(.7)}}
+
+/* ══════════════════════════════════════════
+   DATA SOURCE BANNER (para atualização futura)
+══════════════════════════════════════════ */
+.datasource-banner{
+  margin-top:24px;
+  background:rgba(56,182,255,.06);
+  border:1px solid rgba(56,182,255,.2);
+  border-radius:14px;
+  padding:18px 22px;
+  display:flex;align-items:flex-start;gap:14px;
+  opacity:0;animation:riseIn .6s ease 1s forwards;
+}
+.ds-icon{font-size:24px;flex-shrink:0;margin-top:2px}
+.ds-text h3{font-size:14px;font-weight:700;color:var(--a5);margin-bottom:4px}
+.ds-text p{font-size:12px;color:var(--muted);line-height:1.6}
+.ds-text code{
+  background:var(--s2);border:1px solid var(--bd);
+  padding:1px 6px;border-radius:5px;
+  font-family:var(--mono);font-size:11px;color:var(--a2);
+}
+
+/* ══════════════════════════════════════════
+   KEYFRAMES COMPARTILHADOS
+══════════════════════════════════════════ */
+@keyframes riseIn{
+  to{opacity:1;transform:translate(0,0)}
+}
+
+/* ── SCROLLBAR ── */
+::-webkit-scrollbar{width:5px;height:5px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:var(--bd2);border-radius:99px}
+</style>
+</head>
+<body>
+
+<div class="aurora aurora-1"></div>
+<div class="aurora aurora-2"></div>
+<div class="aurora aurora-3"></div>
+
+<div class="wrapper">
+
+  <!-- ═══ HEADER ═══ -->
+  <header>
+    <div class="header-left">
+      <div class="logo">⚡</div>
+      <div class="header-title">
+        <h1>Dashboard de Controle — Teste</h1>
+        <p>Integração ClickUp · Atualização automática 2× ao dia</p>
+      </div>
+    </div>
+    <div class="status-row">
+      <div class="live-badge"><div class="live-dot"></div>AO VIVO</div>
+      <div class="last-update" id="lastUpdate">Carregando...</div>
+    </div>
+  </header>
+
+  <!-- ═══ KPI CARDS ═══ -->
+  <div class="kpi-row">
+    <div class="kpi kpi-1">
+      <span class="kpi-icon">🏢</span>
+      <div class="kpi-val" id="cnt-total">0</div>
+      <div class="kpi-label">Total de Empresas<br>cadastradas</div>
+      <div class="kpi-bar"></div>
+    </div>
+    <div class="kpi kpi-2">
+      <span class="kpi-icon">✅</span>
+      <div class="kpi-val" id="cnt-ok">0</div>
+      <div class="kpi-label">Sem Pendências</div>
+      <div class="kpi-bar"></div>
+    </div>
+    <div class="kpi kpi-3">
+      <span class="kpi-icon">⚠️</span>
+      <div class="kpi-val" id="cnt-pend">0</div>
+      <div class="kpi-label">Com Pendências<br>em aberto</div>
+      <div class="kpi-bar"></div>
+    </div>
+  </div>
+
+  <!-- ═══ TICKER ═══ -->
+  <div class="ticker-wrap">
+    <div class="ticker-label">🔔 Pendências</div>
+    <div class="ticker-body">
+      <div class="ticker-track" id="ticker"></div>
+    </div>
+  </div>
+
+  <!-- ═══ MAIN GRID ═══ -->
+  <div class="main-grid">
+
+    <!-- CHART -->
+    <div class="panel chart-panel">
+      <div class="panel-hd">
+        <div class="panel-title">Distribuição de Pendências</div>
+        <div class="panel-badge" id="chart-badge">7 empresas</div>
+      </div>
+      <div class="chart-outer">
+        <div class="spin-ring"></div>
+        <canvas id="donut"></canvas>
+        <div class="chart-center">
+          <div class="chart-center-n" id="chart-n">7</div>
+          <div class="chart-center-s">empresas</div>
+        </div>
+      </div>
+      <div class="legend" id="legend"></div>
+    </div>
+
+    <!-- TABLE -->
+    <div class="panel table-panel">
+      <div class="panel-hd">
+        <div class="panel-title">Listagem Detalhada</div>
+        <div class="panel-badge" id="table-badge"></div>
+      </div>
+      <div class="table-scroll">
+        <table>
+          <thead>
+            <tr>
+              <th>Empresa</th>
+              <th>Criação</th>
+              <th>Pendência</th>
+              <th>Task ID</th>
+            </tr>
+          </thead>
+          <tbody id="tbody"></tbody>
+        </table>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- ═══ DATA SOURCE BANNER ═══ -->
+  <div class="datasource-banner">
+    <div class="ds-icon">🔄</div>
+    <div class="ds-text">
+      <h3>Atualização Automática — Como funciona</h3>
+      <p>
+        Este dashboard lê os dados de um arquivo <code>dados.json</code> hospedado no Google Drive (link público)
+        e se auto-atualiza a cada <code>12 horas</code> usando uma automação no <strong>Make (ex-Integromat)</strong> ou <strong>n8n</strong>:
+        <br><br>
+        1️⃣ Seu ClickUp exporta/dispara os dados → 2️⃣ Make/n8n formata e salva o <code>dados.json</code> no Drive →
+        3️⃣ O Dashboard busca o arquivo automaticamente ao carregar ou via <code>setInterval</code>.
+        <br><br>
+        Para ativar: substitua a variável <code>DATA_URL</code> no script pelo link direto do seu arquivo JSON público.
+        Atualmente rodando com dados estáticos embutidos.
+      </p>
+    </div>
+  </div>
+
+</div><!-- /wrapper -->
+
+<script>
+/* ══════════════════════════════════════════════════════════════
+   CONFIGURAÇÃO
+   Para atualização automática: substitua DATA_URL pelo link
+   direto do seu arquivo JSON público no Google Drive.
+   Formato: https://drive.google.com/uc?export=download&id=SEU_ID
+══════════════════════════════════════════════════════════════ */
+const DATA_URL = "https://drive.google.com/uc?export=download&id=1Lx_Tr01L6UzNnBb1wEKjVDdSw_kIB-0A";
+
+/* ── DADOS ESTÁTICOS (serão substituídos pelo JSON do Drive) ── */
+const STATIC_DATA = [
+  { nome:"Alfa Contabilidade", data:"15/03/2023", status:"Falta Extratos",   id:"clk-8612" },
+  { nome:"Beta Transportes",   data:"22/08/2023", status:"Sem Pendências",   id:"clk-4591" },
+  { nome:"Gama Tecnologia",    data:"10/01/2024", status:"Falta Contrato",   id:"clk-3022" },
+  { nome:"Delta Alimentos",    data:"05/11/2024", status:"Falta Extratos",   id:"clk-7741" },
+  { nome:"Omega Construções",  data:"14/02/2025", status:"Sem Pendências",   id:"clk-1983" },
+  { nome:"Zeta Importações",   data:"12/04/2026", status:"Falta Extratos",   id:"clk-5044" },
+  { nome:"Sigma Marketing",    data:"28/05/2026", status:"Falta Documentos", id:"clk-6619" },
+];
+
+/* ── PALETA ── */
+const STATUS_CFG = {
+  "Sem Pendências":  { cls:"b-ok",    color:"#00f5a0" },
+  "Falta Extratos":  { cls:"b-warn",  color:"#ff4d6d" },
+  "Falta Contrato":  { cls:"b-info",  color:"#7c6fff" },
+  "Falta Documentos":{ cls:"b-amber", color:"#ffb347" },
+};
+const AVATAR_COLORS = ["#7c6fff","#00f5a0","#ff4d6d","#ffb347","#38b6ff","#f06292","#4dd0e1"];
+
+/* ══════════════════════════════════════════════════════════════
+   UTILIDADES
+══════════════════════════════════════════════════════════════ */
+function initials(n){ return n.split(' ').slice(0,2).map(w=>w[0]).join('') }
+function animCount(el,target,dur=1100){
+  let s=null;
+  const step=ts=>{
+    if(!s)s=ts;
+    const p=Math.min((ts-s)/dur,1);
+    const ease=1-Math.pow(1-p,4);
+    el.textContent=Math.round(ease*target);
+    if(p<1)requestAnimationFrame(step); else el.textContent=target;
+  };
+  requestAnimationFrame(step);
+}
+function now(){
+  return new Date().toLocaleString('pt-BR',{
+    day:'2-digit',month:'2-digit',year:'numeric',
+    hour:'2-digit',minute:'2-digit'
+  });
+}
+
+/* ══════════════════════════════════════════════════════════════
+   RENDER
+══════════════════════════════════════════════════════════════ */
+let chartInstance = null;
+
+function render(data){
+
+  /* ── LAST UPDATE ── */
+  document.getElementById('lastUpdate').textContent = 'Atualizado: ' + now();
+
+  /* ── COUNTS ── */
+  const total = data.length;
+  const ok    = data.filter(d=>d.status==="Sem Pendências").length;
+  const pend  = total - ok;
+
+  setTimeout(()=>{
+    animCount(document.getElementById('cnt-total'), total);
+    animCount(document.getElementById('cnt-ok'),    ok,   1100);
+    animCount(document.getElementById('cnt-pend'),  pend, 1100);
+  }, 400);
+
+  document.getElementById('table-badge').textContent = total + ' registros';
+  document.getElementById('chart-n').textContent     = total;
+  document.getElementById('chart-badge').textContent = total + ' empresas';
+
+  /* ── TICKER ── */
+  const ticker = document.getElementById('ticker');
+  ticker.innerHTML = '';
+  const pendentes = data.filter(d=>d.status!=="Sem Pendências");
+  // duplica para loop contínuo
+  [...pendentes,...pendentes].forEach((row,i)=>{
+    const cfg = STATUS_CFG[row.status]||STATUS_CFG["Falta Documentos"];
+    const item = document.createElement('span');
+    item.className='ticker-item';
+    item.innerHTML=`
+      <span style="color:${cfg.color};font-size:9px">●</span>
+      <b>${row.nome}</b>
+      <span>${row.status}</span>
+      <span class="ticker-sep">·</span>`;
+    ticker.appendChild(item);
+  });
+
+  /* ── TABLE ── */
+  const tbody = document.getElementById('tbody');
+  tbody.innerHTML='';
+  data.forEach((row,i)=>{
+    const cfg = STATUS_CFG[row.status]||{cls:"b-warn",color:"#ffb347"};
+    const col = AVATAR_COLORS[i%AVATAR_COLORS.length];
+    const tr  = document.createElement('tr');
+    tr.style.cssText=`opacity:0;transform:translateX(-16px);transition:opacity .4s ${.8+i*.08}s,transform .4s ${.8+i*.08}s`;
+    tr.innerHTML=`
+      <td>
+        <div class="company-cell">
+          <div class="avatar" style="background:linear-gradient(135deg,${col},${col}99)">${initials(row.nome)}</div>
+          <span class="company-nm">${row.nome}</span>
+        </div>
+      </td>
+      <td class="date-cell">${row.data}</td>
+      <td><span class="badge ${cfg.cls}">${row.status}</span></td>
+      <td><span class="id-chip">${row.id}</span></td>`;
+    tbody.appendChild(tr);
+    setTimeout(()=>{tr.style.opacity='1';tr.style.transform='translateX(0)'},60);
+  });
+
+  /* ── CHART ── */
+  const counts={};
+  data.forEach(d=>counts[d.status]=(counts[d.status]||0)+1);
+  const labels=Object.keys(counts);
+  const values=Object.values(counts);
+  const palette=labels.map(l=>(STATUS_CFG[l]||{color:'#7c6fff'}).color);
+
+  if(chartInstance){ chartInstance.destroy(); }
+  const ctx=document.getElementById('donut').getContext('2d');
+  chartInstance=new Chart(ctx,{
+    type:'doughnut',
+    data:{
+      labels,
+      datasets:[{
+        data:values,
+        backgroundColor:palette.map(c=>c+'28'),
+        borderColor:palette,
+        borderWidth:2.5,
+        hoverOffset:16,
+        hoverBackgroundColor:palette.map(c=>c+'55'),
+      }]
+    },
+    options:{
+      cutout:'73%',
+      animation:{
+        duration:1400,
+        easing:'easeInOutBack',
+        animateRotate:true,
+        animateScale:false,
+      },
+      plugins:{
+        legend:{display:false},
+        tooltip:{
+          backgroundColor:'rgba(13,13,24,.95)',
+          borderColor:'rgba(255,255,255,.1)',
+          borderWidth:1,
+          titleFont:{family:'Outfit',size:13,weight:'700'},
+          bodyFont:{family:'Outfit',size:13},
+          padding:14,
+          callbacks:{
+            label:c=>`  ${c.parsed} empresa${c.parsed>1?'s':''} · ${Math.round(c.parsed/total*100)}%`
+          }
+        }
+      }
+    }
+  });
+
+  /* ── LEGEND ── */
+  const legendEl=document.getElementById('legend');
+  legendEl.innerHTML='';
+  labels.forEach((lbl,i)=>{
+    const pct=Math.round(values[i]/total*100);
+    const div=document.createElement('div');
+    div.className='legend-row';
+    div.innerHTML=`
+      <div class="leg-dot" style="background:${palette[i]}"></div>
+      <span>${lbl}</span>
+      <span class="leg-count">${values[i]}</span>
+      <span class="leg-pct">${pct}%</span>`;
+    legendEl.appendChild(div);
+    div.addEventListener('mouseenter',()=>chartInstance.setDatasetVisibility(0,true));
+  });
+}
+
+/* ══════════════════════════════════════════════════════════════
+   CARREGAMENTO (local ou remoto)
+══════════════════════════════════════════════════════════════ */
+async function loadData(){
+  if(!DATA_URL){ render(STATIC_DATA); return; }
+  try{
+    const res=await fetch(DATA_URL+'&t='+Date.now());
+    if(!res.ok) throw new Error('HTTP '+res.status);
+    const json=await res.json();
+    render(json);
+  }catch(e){
+    console.warn('Falha ao buscar JSON remoto, usando dados estáticos.',e);
+    render(STATIC_DATA);
+  }
+}
+
+/* ── Carrega agora e agenda re-fetch a cada 12h ── */
+loadData();
+setInterval(loadData, 12 * 60 * 60 * 1000);
+</script>
+</body>
+</html>
